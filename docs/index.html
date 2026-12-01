@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bot-Arena Live</title>
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0d1f1b;--panel:#132b25;--ink:#e9efe7;--mut:#9db3a9;--line:#24423a;--life:#b8f35d;--death:#ff7a5c;--gold:#ffc94d;--blue:#6cb6ff;--price:#5f7d72}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif}
+h1,h2,h3{font-family:"Chakra Petch",Inter,sans-serif;margin:0;line-height:1.1}h1{font-size:clamp(28px,4vw,42px)}h2{font-size:22px;margin-bottom:10px}h3{font-size:17px}
+.band{padding:18px max(3vw,14px);max-width:1400px;margin:0 auto}
+.top{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center;justify-content:space-between}
+.pill{display:inline-flex;gap:8px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:99px;padding:6px 14px;font-size:14px}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--mut)}.dot.on{background:var(--life)}.dot.off{background:var(--death)}
+button{font:inherit;font-weight:600;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--ink);min-height:40px;padding:0 14px;cursor:pointer}
+button.go{background:var(--life);color:#0d1f1b;border-color:transparent}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}
+.card{background:#0f2520;border:1px solid var(--line);border-radius:14px;padding:12px;cursor:pointer}
+.card.sel{outline:2px solid var(--gold)}.card.dead{opacity:.55}
+.card .bal{font:700 24px/1.1 "Chakra Petch",sans-serif}
+.mut{color:var(--mut);font-size:13px}.alive{color:var(--life)}.dead2{color:var(--death)}.gold{color:var(--gold)}
+.fig{position:relative;min-height:340px}.fig>canvas{position:absolute;inset:0;width:100%;height:100%}.fig.s{min-height:220px}.fig.xs{min-height:46px}
+.grid2{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:14px}@media(max-width:950px){.grid2{grid-template-columns:minmax(0,1fr)}}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin:12px 0}
+.st{background:#0f2520;border:1px solid var(--line);border-radius:12px;padding:10px 12px}.st b{display:block;font:700 24px/1.1 "Chakra Petch",sans-serif}.st span{font-size:12px;color:var(--mut)}
+table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;padding:6px;border-bottom:1px solid var(--line)}th{color:var(--mut);font-weight:500}td.n{text-align:right;white-space:nowrap}
+.log{max-height:300px;overflow:auto;margin:0;padding-left:0;list-style:none;font-size:13px}.log li{padding:4px 0;border-bottom:1px solid var(--line)}
+.empty{color:var(--mut);padding:20px;text-align:center;border:1px dashed var(--line);border-radius:12px}
+.scroll{overflow-x:auto}
+</style>
+</head>
+<body>
+<section class="band top">
+  <div><h1>Bot-Arena Live</h1><div class="mut">Läuft automatisch in der Cloud (GitHub) alle 4 Stunden · echte BTC-Kurse von Kraken · nur Spielgeld, keine echten Orders</div></div>
+  <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">
+    <span class="pill"><i class="dot" id="netDot"></i><span id="net">verbinde mit Kraken …</span></span>
+    <span class="pill">BTC <b id="px">–</b></span>
+    <span class="pill">nächster Lauf ca. <b id="next">–</b></span>
+    <span class="pill">Update <b id="upd">–</b></span>
+  </div>
+</section>
+
+<section class="band">
+  <div class="panel">
+    <h2>Live-Liga <span class="mut" id="ligaInfo"></span></h2>
+    <div class="mut" style="margin:-4px 0 12px">Hier landen nur Bots, die im Training <b>und</b> beim Endboss (letzte 2 Monate, ungesehen) mit Gewinn überlebt haben. Ab ihrer Beförderung handeln sie auf neuen, echten Kursen – so sieht man, ob sie wirklich etwas können.</div>
+    <div class="cards" id="cards"></div>
+  </div>
+</section>
+
+<section class="band" id="detailBand" style="display:none">
+  <div class="panel">
+    <div class="top"><h2 id="dTitle"></h2><span class="mut" id="dSub"></span></div>
+    <p class="mut" id="dStrat" style="margin:4px 0 10px"></p>
+    <div class="fig" id="dFig"><canvas id="dCv"></canvas></div>
+    <div class="mut" style="margin:6px 0 10px">Kerzen = BTC (4 Std.) · <span style="color:var(--blue)">blau</span> Einstieg · <span class="dead2">rot</span> Stop · <span class="alive">grün</span> Ziel · ▲ Long / ▼ Short · ● Ausstieg</div>
+    <div class="scroll"><table><thead><tr><th>Einstieg</th><th>Richtung</th><th>Preis</th><th>Ausstieg</th><th>Grund</th><th>Ergebnis</th></tr></thead><tbody id="dTrades"></tbody></table></div>
+  </div>
+</section>
+
+<section class="band">
+  <div class="grid2">
+    <div class="panel">
+      <h2>Evolution (läuft endlos weiter)</h2>
+      <div class="stats">
+        <div class="st"><b id="sGen">0</b><span>Generation</span></div>
+        <div class="st"><b id="sAlive">–</b><span>überleben das Training</span></div>
+        <div class="st"><b id="sLife">–</b><span>Ø Lebensdauer</span></div>
+        <div class="st"><b id="sFirst">–</b><span>erster Überlebender (Gen.)</span></div>
+        <div class="st"><b id="sQual">0</b><span>befördert in die Live-Liga</span></div>
+        <div class="st"><b id="sEra">–</b><span>Zeitalter (Neustarts)</span></div>
+      </div>
+      <div class="fig s"><canvas id="evo"></canvas></div>
+      <div class="mut"><span class="alive">━</span> Anteil Überlebende · <span class="gold">━</span> Ø Lebensdauer (Tage) · Alle 50 Generationen kommen 10 neue Zufalls-Bots dazu. Schafft 300 Generationen lang keiner den Endboss, beginnt ein neues Zeitalter mit frischen Bots.</div>
+    </div>
+    <div class="panel">
+      <h2>Ereignisse</h2>
+      <ol class="log" id="log"></ol>
+    </div>
+  </div>
+</section>
+
+<section class="band">
+  <div class="panel">
+    <h2>Aktueller Champion (Training)</h2>
+    <p id="champ" class="mut"></p>
+    <p class="mut">Spielgeld auf echten Kursen. Keine echten Orders, keine Anlageberatung. Die Arena läuft in der Cloud – dein PC muss nicht an sein. Diese Seite zeigt den Stand des letzten Laufs; der BTC-Preis oben ist live.</p>
+  </div>
+</section>
+
+<script>
+{
+const H4=14400,START=195;const TYPN=['Trendfolger','Ausbrecher','Rücklauf-Käufer','Gegen-den-Strom'];
+const fmt=(x,d=0)=>(+x).toLocaleString('de-DE',{minimumFractionDigits:d,maximumFractionDigits:d});const usd=(x,d=0)=>fmt(x,d)+' USD';
+const dt=t=>new Date(t*1000).toLocaleString('de-DE',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const $=id=>document.getElementById(id);let D=null,live=null,sel=null,K=[];
+async function load(){try{const r=await fetch('data.json?'+Date.now());D=await r.json();K=D.candles.map(c=>({t:c[0],o:c[1],h:c[2],l:c[3],c:c[4]}));
+ $('netDot').className='dot on';$('net').textContent='Daten geladen';$('upd').textContent=new Date(D.updated).toLocaleString('de-DE',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});render();}
+ catch(e){$('netDot').className='dot off';$('net').textContent='noch keine Daten – erster Lauf steht aus';}}
+async function ticker(){try{const r=await fetch('https://api.kraken.com/0/public/Ticker?pair=XBTUSD');const j=await r.json();live=+Object.values(j.result)[0].c[0];$('px').textContent=usd(live);if(D)renderLiga();}catch(e){}}
+function tick(){const now=Date.now()/1000;const nx=(Math.floor(now/H4)+1)*H4+20*60-now;const h=Math.floor(nx/3600),m=Math.floor(nx%3600/60);$('next').textContent=`${h}:${String(m).padStart(2,'0')} h`;}
+function unreal(b){const p=b.st.pos;if(!p||!live)return 0;return p.size*(live-p.e)*(p.L?1:-1);}
+function render(){renderLiga();renderEvo();$('log').innerHTML=D.log.slice(0,100).map(l=>`<li><span class="mut">${new Date(l.t).toLocaleString('de-DE',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}</span> ${esc(l.m)}</li>`).join('');}
+function renderLiga(){const c=$('cards');const L=D.liga;$('ligaInfo').textContent=`· ${L.filter(b=>b.st.alive).length} lebend, ${L.filter(b=>!b.st.alive).length} gestorben`;
+ if(!L.length){c.innerHTML='<div class="empty">Noch kein Bot hat sich qualifiziert. Die Evolution sucht weiter – pro Lauf kann höchstens ein Bot befördert werden.</div>';return;}
+ const lastT=K.length?K[K.length-1].t:0;
+ c.innerHTML=L.slice().sort((a,b)=>(b.st.alive-a.st.alive)||((b.st.bal+unreal(b))-(a.st.bal+unreal(a)))).map(b=>{const eq=b.st.bal+unreal(b),ch=(eq/START-1)*100,p=b.st.pos,days=(lastT-b.startT)/86400;
+  return `<div class="card ${b.st.alive?'':'dead'} ${sel===b.id?'sel':''}" data-id="${b.id}"><div style="display:flex;justify-content:space-between"><h3>B${b.id}</h3><span class="${b.st.alive?'alive':'dead2'}">${b.st.alive?'● lebt':'✖ tot'}</span></div>
+  <div class="mut">${TYPN[b.typ]} · live seit ${fmt(Math.max(0,days),1)} Tagen</div><div class="bal ${ch>=0?'alive':'dead2'}">${usd(eq,2)}</div><div class="mut">${ch>=0?'+':''}${fmt(ch,1)} % · ${b.st.trades} Trades · ${b.st.trades?fmt(b.st.wins/b.st.trades*100)+' % Treffer':'noch kein Trade'}</div>
+  <div style="margin-top:6px;font-size:13px">${p?`<b class="${p.L?'alive':'dead2'}">${p.L?'Long':'Short'}</b> seit ${usd(p.e)} · jetzt ${unreal(b)>=0?'+':''}${usd(unreal(b),2)}`:'<span class="mut">wartet auf Signal</span>'}</div></div>`;}).join('');
+ c.querySelectorAll('.card').forEach(el=>el.onclick=()=>{sel=+el.dataset.id;renderLiga();renderDetail();$('detailBand').scrollIntoView({behavior:'smooth'});});if(sel)renderDetail();}
+function prep(cv){const r=cv.getBoundingClientRect(),dp=window.devicePixelRatio||1;cv.width=r.width*dp;cv.height=r.height*dp;const x=cv.getContext('2d');x.setTransform(dp,0,0,dp,0,0);return[x,r.width,r.height];}
+function renderDetail(){const b=D.liga.find(x=>x.id===sel);if(!b){$('detailBand').style.display='none';return;}$('detailBand').style.display='';
+ $('dTitle').textContent=`B${b.id} bei der Arbeit`;$('dSub').textContent=`Training ${usd(b.train)} · Endboss ${usd(b.boss)} · live seit ${dt(b.startT)}`;$('dStrat').textContent=b.desc;
+ const N=K.length,n=Math.min(90,N),s=N-n;const[x,W,H]=prep($('dCv'));x.clearRect(0,0,W,H);const L=10,Rr=W<520?54:70,T=10,B=H-24;
+ let lo=1e9,hi=0;for(let i=s;i<N;i++){lo=Math.min(lo,K[i].l);hi=Math.max(hi,K[i].h);}const p=b.st.pos;if(p){lo=Math.min(lo,p.stop,p.tg);hi=Math.max(hi,p.stop,p.tg);}if(live){lo=Math.min(lo,live);hi=Math.max(hi,live);}
+ const pad=(hi-lo)*0.05;lo-=pad;hi+=pad;const X=i=>L+(i-s+0.5)*(W-L-Rr)/(n+1),Y=v=>T+(1-(v-lo)/(hi-lo))*(B-T),cw=Math.max(2,(W-L-Rr)/(n+1)*0.6);
+ const ix=t=>{for(let i=N-1;i>=0;i--)if(K[i].t<=t)return i;return 0;};
+ const xs=X(Math.max(s,ix(b.startT)));x.fillStyle='rgba(255,201,77,.07)';x.fillRect(xs,T,W-Rr-xs,B-T);x.fillStyle='#ffc94d';x.font='12px Inter';x.fillText('live',xs+4,T+12);
+ for(let i=s;i<N;i++){const k=K[i],up=k.c>=k.o;x.strokeStyle=x.fillStyle=up?'#5fbf7a':'#e36a55';x.beginPath();x.moveTo(X(i),Y(k.h));x.lineTo(X(i),Y(k.l));x.stroke();const y1=Y(Math.max(k.o,k.c)),y2=Y(Math.min(k.o,k.c));x.fillRect(X(i)-cw/2,y1,cw,Math.max(1,y2-y1));}
+ for(const tr of b.log){const i1=ix(tr.tIn),i2=ix(tr.tOut);if(i2<s)continue;x.textAlign='center';if(i1>=s){x.fillStyle=tr.L?'#b8f35d':'#ff7a5c';x.font='14px Inter';x.fillText(tr.L?'▲':'▼',X(i1),tr.L?Y(K[i1].l)+16:Y(K[i1].h)-6);}
+  x.fillStyle=tr.pnl>=0?'#b8f35d':'#ff7a5c';x.beginPath();x.arc(X(i2),Y(tr.x),4,0,7);x.fill();}
+ const hl=(v,c,t)=>{x.strokeStyle=c;x.setLineDash([5,4]);x.beginPath();x.moveTo(L,Y(v));x.lineTo(W-Rr,Y(v));x.stroke();x.setLineDash([]);x.fillStyle=c;x.textAlign='left';x.font='12px Inter';x.fillText(`${t} ${fmt(v)}`,W-Rr+4,Y(v)+4);};
+ if(p){hl(p.tg,'#b8f35d','Ziel');hl(p.e,'#6cb6ff','Ein');hl(p.stop,'#ff7a5c','Stop');const i1=ix(p.t);if(i1>=s){x.fillStyle=p.L?'#b8f35d':'#ff7a5c';x.textAlign='center';x.font='14px Inter';x.fillText(p.L?'▲':'▼',X(i1),p.L?Y(K[i1].l)+16:Y(K[i1].h)-6);}}
+ if(live){x.strokeStyle='#e9efe7';x.beginPath();x.moveTo(W-Rr-30,Y(live));x.lineTo(W-Rr,Y(live));x.stroke();x.fillStyle='#e9efe7';x.textAlign='left';x.fillText('jetzt '+fmt(live),W-Rr+4,Y(live)+(p?-12:4));}
+ x.fillStyle='#9db3a9';x.textAlign='center';x.font='12px Inter';for(let i=s;i<N;i+=18)x.fillText(new Date(K[i].t*1000).toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit'}),X(i),H-6);
+ $('dTrades').innerHTML=b.log.slice().reverse().slice(0,30).map(t=>`<tr><td>${dt(t.tIn)}</td><td class="${t.L?'alive':'dead2'}">${t.L?'Long':'Short'}</td><td class="n">${usd(t.e)}</td><td class="n">${usd(t.x)}</td><td>${esc(t.why)}</td><td class="n ${t.pnl>=0?'alive':'dead2'}">${t.pnl>=0?'+':''}${usd(t.pnl,2)}</td></tr>`).join('')||'<tr><td colspan="6" class="mut">Noch kein abgeschlossener Live-Trade.</td></tr>';}
+function renderEvo(){$('sGen').textContent=fmt(D.gen);$('sAlive').textContent=`${D.alive} / ${D.n}`;$('sLife').textContent=fmt(D.life)+' Tage';$('sFirst').textContent=D.firstSurv??'–';$('sQual').textContent=D.quals;$('sEra').textContent=fmt(D.era||1);
+ $('champ').textContent=`B${D.champ.id} (Gen. ${D.champ.born}): ${D.champ.alive?usd(D.champ.bal):'tot'} im Training · ${D.champ.desc}`;
+ const hs=D.hist;const[x,W,H]=prep($('evo'));x.clearRect(0,0,W,H);if(!hs.length)return;const n=hs.length,L=34,Rr=40,T=8,B=H-20,X=i=>L+(n<2?0:i/(n-1))*(W-L-Rr);const lm=Math.max(10,...hs.map(h=>h[1]));
+ x.strokeStyle='#24423a';[0,50,100].forEach(v=>{const y=B-v/100*(B-T);x.beginPath();x.moveTo(L,y);x.lineTo(W-Rr,y);x.stroke();x.fillStyle='#9db3a9';x.font='11px Inter';x.textAlign='right';x.fillText(v+'%',L-4,y+4);});
+ x.textAlign='left';x.fillText(fmt(lm)+' T',W-Rr+4,T+10);
+ const line=(f,c)=>{x.strokeStyle=c;x.lineWidth=1.5;x.beginPath();hs.forEach((h,i)=>{i?x.lineTo(X(i),f(h)):x.moveTo(X(i),f(h))});x.stroke();x.lineWidth=1;};
+ line(h=>B-h[0]/100*(B-T),'#b8f35d');line(h=>B-h[1]/lm*(B-T),'#ffc94d');}
+new ResizeObserver(()=>{if(D){renderEvo();renderDetail();}}).observe(document.body);
+load();ticker();tick();setInterval(ticker,20000);setInterval(tick,30000);setInterval(load,10*60000);
+}
+</script>
+</body>
+</html>
