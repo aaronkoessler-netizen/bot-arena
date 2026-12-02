@@ -1,0 +1,53 @@
+name: Zeitmaschine 3
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      max-parallel: 20
+      matrix:
+        fold: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
+        variant: [1, 2, 3, 4, 5, 6, 7, 8]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Variante blind testen
+        run: node zeitmaschine3.js ${{ matrix.fold }} ${{ matrix.variant }}
+        env:
+          BUDGET_MS: "900000"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: r-${{ matrix.fold }}-${{ matrix.variant }}
+          path: zm/r-${{ matrix.fold }}-${{ matrix.variant }}.json
+
+  summe:
+    needs: test
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - uses: actions/download-artifact@v4
+        with:
+          path: zm-all
+      - name: Zusammenfassen
+        run: node zeitmaschine3.js sum
+      - name: Speichern
+        run: |
+          git config user.name "bot-arena"
+          git config user.email "bot-arena@users.noreply.github.com"
+          git add docs/zeitmaschine3.json
+          git commit -m "Zeitmaschine-3-Ergebnis" || exit 0
+          for i in 1 2 3; do git pull --rebase && git push && break; sleep 5; done
